@@ -973,7 +973,7 @@ const CONFIG = {
   "webUrl": "https://funhomevn.vn",
   "fanpage": "https://www.facebook.com/profile.php?id=61576279531602&locale=vi_VN",
   "office": "Hà Nội",
-  "apiUrl": "",
+  "apiUrl": "https://script.google.com/macros/s/AKfycbxhqrBqh3ceeyG5sZ80NZWALl8XaXW7kvfmLrUQCMdhxpfpe9ITFdsDdtxkNWUMuvyk/exec",
   "sheetUrl": "",
   "dataDate": "14/08/2026"
 };
@@ -1586,6 +1586,7 @@ async function guiDangKy(d) {
 
 /** Báo lỗi thật cho khách thay vì giả vờ thành công. */
 function baoLoiGui(f, ma, d) {
+  const chuaNoi = (ma === 'CHUA_CAU_HINH');
   const zl = zaloLink(`Chào Funhome, mình muốn đăng ký xem phòng.
 Tên: ${d.ten} — SĐT: ${d.sdt}${d.toa ? ' — Toà: ' + d.toa : ''}${d.phong ? ' — Phòng: ' + d.phong : ''}${d.ngay ? ' — Hẹn: ' + d.ngay + ' ' + (d.gio || '') : ''}`);
   const cu = f.querySelector('.f-loi');
@@ -1600,7 +1601,12 @@ Tên: ${d.ten} — SĐT: ${d.sdt}${d.toa ? ' — Toà: ' + d.toa : ''}${d.phong 
       <a class="btn btn-zalo btn-sm" href="${zl}" target="_blank" rel="noopener">Nhắn Zalo Funhome</a>
       <a class="btn btn-o btn-sm" href="tel:${esc(CONFIG.hotline.replace(/\s/g, ''))}">Gọi ${esc(CONFIG.hotline)}</a>
     </div>
-    <div style="margin-top:9px;font-size:12px;opacity:.75">Mã lỗi: ${esc(ma || 'không rõ')}</div>`;
+    ${chuaNoi
+      ? `<div style="margin-top:12px;padding-top:10px;border-top:1px dashed #fecaca;font-size:12.5px">
+           <b>Ghi chú cho quản trị viên Funhome:</b> file <code>index.html</code> này chưa điền
+           <code>"apiUrl"</code>. Mở file, tìm dòng <code>"apiUrl": ""</code> và dán link
+           <code>/exec</code> của Apps Script vào, rồi tải lại lên Netlify.</div>`
+      : `<div style="margin-top:9px;font-size:12px;opacity:.75">Mã lỗi: ${esc(ma || 'không rõ')}</div>`}`;
   f.insertBefore(box, f.firstChild);
   box.scrollIntoView({ behavior: 'smooth', block: 'center' });
   toast('Chưa gửi được — vui lòng nhắn Zalo giúp Funhome');
@@ -1942,10 +1948,26 @@ function veLai(nhan) {
   liveBar(nhan, true);
 }
 
+/* Tiện lợi khi thử nghiệm: mở web kèm ?fh_api=<link /exec> để nạp tạm vào trình duyệt này.
+   Chỉ ảnh hưởng máy đang mở, khách khác không bị. Cách chính thức vẫn là điền vào CONFIG.apiUrl. */
+(function napApiTam() {
+  try {
+    const t = new URLSearchParams(location.search).get('fh_api');
+    if (t) localStorage.setItem('fh_api', t.trim());
+    if (!CONFIG.apiUrl) {
+      const luu = localStorage.getItem('fh_api');
+      if (luu) { CONFIG.apiUrl = luu; console.info('[FUNHOME] Đang dùng apiUrl tạm:', luu); }
+    }
+  } catch (e) {}
+})();
+
 function taiDuLieu() {
   const url = (CONFIG.apiUrl || '').trim();
   if (!/^https?:\/\//.test(url)) {
     liveBar('Dữ liệu cập nhật ngày ' + CONFIG.dataDate, false);
+    console.warn('[FUNHOME] Chưa điền CONFIG.apiUrl trong index.html — '
+      + 'website đang chạy bằng dữ liệu nhúng sẵn và FORM ĐĂNG KÝ SẼ KHÔNG GỬI ĐƯỢC. '
+      + 'Dán link /exec của Apps Script vào dòng "apiUrl" rồi upload lại.');
     return;
   }
   const nhanXong = j => {

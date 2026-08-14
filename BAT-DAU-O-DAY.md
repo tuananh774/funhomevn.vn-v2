@@ -62,23 +62,21 @@ Nếu có lỗi → chạy hàm **`chanDoan`**, nó in ra script đang mở file
 
 ---
 
-### 3️⃣ Dán link vào website
+### 3️⃣ ✅ Website đã cấu hình sẵn — không phải sửa gì
 
-Mở `index.html`, tìm dòng `"apiUrl"`, dán link `/exec` vào:
-
-```js
-"apiUrl": "https://script.google.com/macros/s/AKfy.../exec",
-```
-
-Các thông tin khác đã điền sẵn, không cần sửa:
+Toàn bộ đã ghi cứng trong `index.html`:
 
 ```js
-"hotline":   "0919 293 277",
-"zalo":      "https://zalo.me/0919293277",
-"email":     "contact.funhome@gmail.com",
-"website":   "Funhomevn.vn",
-"fanpage":   "https://www.facebook.com/profile.php?id=61576279531602&locale=vi_VN",
+"apiUrl":  "https://script.google.com/macros/s/AKfycbxhqrBqh3ceeyG5sZ80NZWALl8XaXW7kvfmLrUQCMdhxpfpe9ITFdsDdtxkNWUMuvyk/exec",
+"hotline": "0919 293 277",
+"zalo":    "https://zalo.me/4041451573256282071",     // Zalo OA
+"email":   "contact.funhome@gmail.com",
+"website": "Funhomevn.vn",
+"fanpage": "https://www.facebook.com/profile.php?id=61576279531602&locale=vi_VN",
 ```
+
+Kiểm tra API còn sống bằng cách mở link này trên trình duyệt:
+[?action=trangthai](https://script.google.com/macros/s/AKfycbxhqrBqh3ceeyG5sZ80NZWALl8XaXW7kvfmLrUQCMdhxpfpe9ITFdsDdtxkNWUMuvyk/exec?action=trangthai)
 
 ---
 

@@ -78,15 +78,18 @@ https://script.google.com/macros/s/AKfycbx..................../exec
 
 ---
 
-## Bước 4 — Dán link vào website (1 phút)
+## Bước 4 — Dán link vào website ✅ ĐÃ LÀM SẴN
 
-Mở `index.html` bằng Notepad hoặc VS Code, tìm dòng `"apiUrl"` (khoảng dòng 1100), dán link vào:
+Từ bản này trở đi, link `/exec` của anh **đã được ghi cứng trong `index.html`** (dòng 976):
 
 ```js
-"apiUrl": "https://script.google.com/macros/s/AKfycbx.../exec",
+"apiUrl": "https://script.google.com/macros/s/AKfycbxhqrBqh3ceeyG5sZ80NZWALl8XaXW7kvfmLrUQCMdhxpfpe9ITFdsDdtxkNWUMuvyk/exec",
 ```
 
-Lưu file, rồi upload lại lên Netlify (kéo thả file mới vào là nó ghi đè).
+Anh không phải sửa gì nữa — chỉ cần kéo thả `index.html` lên Netlify.
+
+> Nếu sau này anh **tạo triển khai mới** (deployment mới, không phải phiên bản mới) thì link `/exec`
+> sẽ đổi. Lúc đó gửi tôi link mới, hoặc tự sửa dòng 976.
 
 ---
 
@@ -149,7 +152,7 @@ Nghĩa là script mở được file nhưng trong file đó không có tab tên 
 **Cách kiểm tra nhanh nhất:** mở link này trên trình duyệt (thay bằng link `/exec` của anh):
 
 ```
-https://script.google.com/macros/s/AKfy..../exec?action=trangthai
+https://script.google.com/macros/s/AKfycbxhqrBqh3ceeyG5sZ80NZWALl8XaXW7kvfmLrUQCMdhxpfpe9ITFdsDdtxkNWUMuvyk/exec?action=trangthai
 ```
 
 Nó trả về JSON cho biết: tài khoản nào đang chạy script, đang đọc file bảng hàng nào,
