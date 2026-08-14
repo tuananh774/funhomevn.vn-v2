@@ -24,10 +24,13 @@ var TEN_TAB_HANG = 'Bảng Hàng Mới (Update 160726)';
 // Tên tab chứa địa chỉ / quận / người quản lý
 var TEN_TAB_DIACHI = 'Người dẫnĐịa chỉ';
 
-// ID file Google Sheet lưu đăng ký của khách.
-// File "FUNHOME — Đăng ký từ Website" đã được tạo sẵn trong Drive taotuananh.work@gmail.com.
-// Nếu để '' thì script sẽ tự tạo file mới trong Drive của tài khoản chạy script.
-var ID_SHEET_DANG_KY = '1DZ_CMfTBOt5M2X05AiXTfUdRQiiO6WmvwnhIxuB7Rbg';
+// Hai file Google Sheet nhận dữ liệu, đã tạo sẵn trong Drive taotuananh.work@gmail.com.
+// Để '' thì script tự tạo file mới trong Drive của tài khoản chạy script.
+var ID_SHEET_DANG_KY  = '1DZ_CMfTBOt5M2X05AiXTfUdRQiiO6WmvwnhIxuB7Rbg';   // Đăng ký xem phòng
+var ID_SHEET_HOP_DONG = '1TAN5ARHrYBv84bF7NvjaVDhdNVh6zg7GTtXrGfWkC_I';   // Hồ sơ ký hợp đồng
+
+// Gửi email xác nhận cho chính khách hàng (nếu khách có điền email)
+var GUI_MAIL_CHO_KHACH = true;
 
 // Email nhận thông báo mỗi khi có khách đăng ký.
 // Điền được nhiều email, cách nhau bằng dấu phẩy. Để '' nếu không muốn nhận mail.
@@ -35,6 +38,7 @@ var EMAIL_THONG_BAO = 'contact.funhome@gmail.com';
 
 // Hotline chung của Funhome (dùng khi toà nhà chưa gán được người dẫn)
 var HOTLINE_CHUNG = '0919293277';
+var ZALO_OA_LINK  = 'https://zalo.me/4041451573256282071';   // Zalo OA Funhome
 
 /* ---------------------- ZALO OA / ZNS (tự động nhắn tin) -------------------
  * Bật sau khi đã tạo và được duyệt template ZNS. Xem HUONG-DAN.md phần B4.
@@ -60,6 +64,7 @@ var TEN_TAB_CACHE_ANH   = '_CACHE_ANH';
 
 var COT_XEM_PHONG = [
   ['thoigian','Thời gian gửi'], ['ma','Mã đăng ký'], ['ten','Họ và tên'], ['sdt','Số điện thoại'],
+  ['email','Email'],
   ['toa','Toà nhà'], ['phong','Số phòng'], ['ngay','Ngày xem'], ['gio','Khung giờ'],
   ['ghichu','Ghi chú'],
   ['nguoiDan','Người dẫn xem'], ['sdtDan','SĐT người dẫn'], ['zalo','Nhắn Zalo'],
@@ -185,11 +190,39 @@ function chanDoan() {
 function doGet(e) {
   var p = (e && e.parameter) ? e.parameter : {};
   try {
-    if (p.action === 'anh') return traVe(quetAnh(true), p.callback);
+    // Website gửi đăng ký bằng GET để ĐỌC ĐƯỢC kết quả trả về.
+    // POST kiểu no-cors không đọc được phản hồi nên hỏng cũng không ai biết.
+    if (p.action === 'dangky')    return traVe(xuLyDangKy(p), p.callback);
+    if (p.action === 'trangthai') return traVe(trangThaiHeThong(), p.callback);
+    if (p.action === 'anh')       return traVe(quetAnh(true), p.callback);
     return traVe(layDuLieu(p.moi === '1'), p.callback);
   } catch (err) {
     return traVe({ ok: false, error: String(err) }, p.callback);
   }
+}
+
+/** Mở link /exec?action=trangthai trên trình duyệt là thấy toàn bộ cấu hình đang chạy. */
+function trangThaiHeThong() {
+  var kq = { ok: true, thoigian: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss') };
+  try { kq.taiKhoanChayScript = Session.getEffectiveUser().getEmail(); } catch (e) { kq.taiKhoanChayScript = '?'; }
+  try {
+    var ss = moBangHang();
+    kq.bangHang = { ten: ss.getName(), id: ss.getId(), tab: timTabHang(ss).getName() };
+  } catch (e2) { kq.bangHang = 'LỖI: ' + String(e2).slice(0, 200); }
+  try {
+    var s1 = laySheetDangKy(TEN_SHEET_XEM_PHONG, COT_XEM_PHONG);
+    kq.sheetXemPhong = { ten: s1.getParent().getName(), link: s1.getParent().getUrl(),
+                         soDangKy: Math.max(s1.getLastRow() - 1, 0) };
+  } catch (e3) { kq.sheetXemPhong = 'LỖI: ' + String(e3).slice(0, 200); }
+  try {
+    var s2 = laySheetDangKy(TEN_SHEET_HOP_DONG, COT_HOP_DONG);
+    kq.sheetHopDong = { ten: s2.getParent().getName(), link: s2.getParent().getUrl(),
+                        soHoSo: Math.max(s2.getLastRow() - 1, 0) };
+  } catch (e4) { kq.sheetHopDong = 'LỖI: ' + String(e4).slice(0, 200); }
+  kq.emailThongBao = EMAIL_THONG_BAO;
+  kq.mailChoKhach  = GUI_MAIL_CHO_KHACH;
+  kq.zaloTuDong    = ZALO_BAT;
+  return kq;
 }
 
 /** Dữ liệu phòng + ảnh. Trả về dạng nén để web tải nhanh (v2). */
@@ -429,25 +462,40 @@ function quetAnh(chiTra) { return { ok: true, anh: docCacheAnh() }; }
 /* ================= 3. NHẬN ĐĂNG KÝ TỪ WEBSITE (POST) ==================== */
 
 function doPost(e) {
+  var p = (e && e.parameter) ? e.parameter : {};
+  try { return traVe(xuLyDangKy(p)); }
+  catch (err) { return traVe({ ok: false, error: String(err) }); }
+}
+
+/**
+ * Xử lý 1 lượt khách đăng ký — dùng chung cho cả GET và POST.
+ * Ghi Sheet -> tra người dẫn -> gửi Zalo -> mail nội bộ -> mail xác nhận cho khách.
+ */
+function xuLyDangKy(d) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
-    var d = (e && e.parameter) ? e.parameter : {};
+
+    if (!d.ten && !d.sdt) return { ok: false, error: 'Thiếu tên và số điện thoại.' };
+
     var laHopDong = String(d.loai || '').indexOf('hợp đồng') > -1;
     var cot = laHopDong ? COT_HOP_DONG : COT_XEM_PHONG;
     var sh  = laySheetDangKy(laHopDong ? TEN_SHEET_HOP_DONG : TEN_SHEET_XEM_PHONG, cot);
 
-    // --- tra người sẽ dẫn khách đi xem phòng của toà này ---
+    if (!d.thoigian)
+      d.thoigian = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss');
+    if (!d.ma) d.ma = 'FH' + String(new Date().getTime()).slice(-6);
+
+    // người sẽ dẫn khách đi xem phòng của toà này
     var nd = timNguoiDan(d.toa);
     d.nguoiDan = nd.ten;
     d.sdtDan   = nd.sdt;
-    d.zalo     = '';                      // sẽ ghi bằng công thức HYPERLINK bên dưới
+    d.zalo     = '';
 
     sh.appendRow(cot.map(function (c) { return c[0] === 'trangthai' ? 'Mới' : (d[c[0]] || ''); }));
     var dong = sh.getLastRow();
     sh.getRange(dong, 1, 1, cot.length).setBackground('#eef4ff');
 
-    // --- ô "Nhắn Zalo": bấm 1 phát là mở chat Zalo với người dẫn ---
     var cotZalo = viTriCot(cot, 'zalo');
     if (cotZalo && nd.sdt) {
       sh.getRange(dong, cotZalo)
@@ -455,7 +503,7 @@ function doPost(e) {
         .setFontColor('#1a56db').setFontWeight('bold');
     }
 
-    // --- tự động nhắn Zalo cho khách + người dẫn ---
+    // Zalo ZNS tự động
     var kqZns = { text: 'Tắt', ok: false };
     if (ZALO_BAT) {
       try { kqZns = guiZaloTuDong(d, nd, laHopDong); }
@@ -464,11 +512,28 @@ function doPost(e) {
       if (cotZns) sh.getRange(dong, cotZns).setValue(kqZns.text);
     }
 
-    if (EMAIL_THONG_BAO) guiMailThongBao(d, nd, laHopDong, sh, dong, kqZns);
+    // email nội bộ cho Funhome
+    var loiMail = '';
+    if (EMAIL_THONG_BAO) {
+      try { guiMailThongBao(d, nd, laHopDong, sh, dong, kqZns); }
+      catch (e3) { loiMail = String(e3).slice(0, 150); }
+    }
 
-    return traVe({ ok: true, ma: d.ma || '', nguoiDan: nd.ten, zalo: kqZns.text });
-  } catch (err) {
-    return traVe({ ok: false, error: String(err) });
+    // email xác nhận cho chính khách hàng
+    var mailKhach = 'không có email';
+    if (GUI_MAIL_CHO_KHACH && d.email) {
+      try { guiMailKhach(d, nd, laHopDong); mailKhach = 'đã gửi'; }
+      catch (e4) { mailKhach = 'lỗi: ' + String(e4).slice(0, 120); }
+    }
+
+    return {
+      ok: true, ma: d.ma, dong: dong,
+      nguoiDan: nd.ten, sdtNguoiDan: nd.sdt,
+      sheet: sh.getParent().getName(),
+      mailKhach: mailKhach,
+      zalo: kqZns.text,
+      canhBao: loiMail ? ('Không gửi được mail nội bộ: ' + loiMail) : ''
+    };
   } finally {
     try { lock.releaseLock(); } catch (x) {}
   }
@@ -820,28 +885,106 @@ function guiMailThongBao(d, nd, laHopDong, sh, dong, kqZns) {
   });
 }
 
+/* ---------------- EMAIL XÁC NHẬN GỬI CHO CHÍNH KHÁCH HÀNG ---------------- */
+
+function guiMailKhach(d, nd, laHopDong) {
+  var lich  = [d.ngay, d.gio].filter(function (x) { return x; }).join(' — ');
+  var phong = d.phong ? ('Phòng ' + d.phong) : '';
+  var noi   = [phong, d.toa].filter(function (x) { return x; }).join(' — ') || 'Funhome sẽ tư vấn phòng phù hợp';
+  var web   = 'https://funhomevn.vn';
+
+  var o = function (nhan, gt) {
+    return gt ? '<tr><td style="padding:7px 0;color:#64748b;font-size:13.5px;white-space:nowrap;padding-right:18px">'
+      + nhan + '</td><td style="padding:7px 0;color:#0f172a;font-size:15px;font-weight:650">' + esc_(gt) + '</td></tr>' : '';
+  };
+
+  var html =
+  '<div style="font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f7f9fc;padding:24px">'
+  + '<div style="max-width:580px;margin:0 auto;background:#fff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0">'
+  + '<div style="background:linear-gradient(135deg,#0b2545,#1a56db);padding:26px;color:#fff">'
+  +   '<div style="font-size:13px;letter-spacing:.14em;font-weight:800;opacity:.85">FUNHOME</div>'
+  +   '<div style="font-size:22px;font-weight:800;margin-top:8px">'
+  +     (laHopDong ? 'Đã nhận thông tin ký hợp đồng' : 'Đã nhận lịch xem phòng của bạn') + '</div>'
+  + '</div>'
+
+  + '<div style="padding:24px 26px 6px">'
+  +   '<p style="margin:0 0 16px;font-size:15.5px;color:#334155">Chào <b>' + esc_(d.ten) + '</b>,<br>'
+  +   'Funhome đã nhận được ' + (laHopDong ? 'thông tin ký hợp đồng' : 'đăng ký xem phòng')
+  +   ' của bạn. Thông tin cụ thể:</p>'
+  +   '<table style="width:100%;border-collapse:collapse">'
+  +     o('Mã đăng ký', d.ma) + o('Phòng', noi) + o(laHopDong ? 'Ngày nhận phòng' : 'Thời gian hẹn', lich)
+  +     o('Thời hạn thuê', d.thoihan) + o('Số điện thoại', d.sdt)
+  +   '</table>'
+  + '</div>'
+
+  + '<div style="margin:18px 26px;padding:16px;background:#f0f5ff;border:1px solid #dbe7fd;border-radius:12px">'
+  +   '<div style="font-size:12px;font-weight:800;color:#1443a3;text-transform:uppercase;letter-spacing:.06em">'
+  +     'Người sẽ dẫn bạn đi xem phòng</div>'
+  +   '<div style="font-size:17px;font-weight:800;color:#0b2545;margin-top:6px">' + esc_(nd.ten || 'Nhân viên Funhome') + '</div>'
+  +   '<div style="font-size:15px;color:#334155;margin-top:2px">' + esc_(nd.sdt) + '</div>'
+  +   '<div style="margin-top:14px">'
+  +     '<a href="tel:' + esc_(nd.sdt) + '" style="display:inline-block;background:#1a56db;color:#fff;padding:11px 20px;'
+  +       'border-radius:100px;font-weight:700;text-decoration:none;font-size:14px;margin-right:8px">📞 Gọi ngay</a>'
+  +     '<a href="' + esc_(ZALO_OA_LINK) + '" style="display:inline-block;background:#0068ff;color:#fff;padding:11px 20px;'
+  +       'border-radius:100px;font-weight:700;text-decoration:none;font-size:14px">💬 Chat Zalo Funhome</a>'
+  +   '</div>'
+  + '</div>'
+
+  + '<div style="margin:0 26px 18px;padding:14px 16px;background:#fff8e6;border:1px solid #f0d99b;border-radius:12px;font-size:14.5px;color:#7a5c00">'
+  +   'Bạn lưu mã <b>' + esc_(d.ma) + '</b> và đọc cho nhân viên khi ký hợp đồng để nhận '
+  +   '<b>gói vệ sinh phòng 200.000đ</b> — ưu đãi dành riêng cho khách đăng ký qua website.'
+  + '</div>'
+
+  + '<div style="margin:0 26px 22px;padding:14px 16px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:14px;color:#334155">'
+  +   'Funhome là đơn vị <b>trực tiếp vận hành</b> toà nhà. Bạn vui lòng làm việc thẳng với nhân viên Funhome, '
+  +   'tránh giao dịch qua môi giới để không phát sinh chi phí ngoài hợp đồng.'
+  + '</div>'
+
+  + '<div style="padding:0 26px 26px;font-size:13px;color:#94a3b8;line-height:1.7">'
+  +   'Funhome · Hotline ' + esc_(HOTLINE_CHUNG) + ' · <a href="' + web + '" style="color:#1a56db">funhomevn.vn</a><br>'
+  +   'Email này được gửi tự động, bạn không cần trả lời.'
+  + '</div>'
+  + '</div></div>';
+
+  MailApp.sendEmail({
+    to: String(d.email).trim(),
+    subject: (laHopDong ? '[Funhome] Đã nhận hồ sơ ký hợp đồng — mã ' : '[Funhome] Xác nhận lịch xem phòng — mã ') + d.ma,
+    htmlBody: html,
+    body: 'Chào ' + d.ten + ', Funhome đã nhận đăng ký của bạn. Mã: ' + d.ma
+        + '. Phòng: ' + noi + '. Thời gian: ' + lich
+        + '. Người dẫn: ' + (nd.ten || 'Nhân viên Funhome') + ' - ' + nd.sdt,
+    name: 'Funhome',
+    replyTo: EMAIL_THONG_BAO ? EMAIL_THONG_BAO.split(',')[0].trim() : undefined
+  });
+}
+
 function esc_(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function laySheetDangKy(ten, cot) {
+  var laHopDong = (ten === TEN_SHEET_HOP_DONG);
+  var idFile = laHopDong ? ID_SHEET_HOP_DONG : ID_SHEET_DANG_KY;
+  var khoaLuu = laHopDong ? 'ID_SHEET_HOP_DONG' : 'ID_SHEET_DANG_KY';
+  var tenMoi = laHopDong ? 'FUNHOME — Hồ sơ ký hợp đồng từ Website' : 'FUNHOME — Đăng ký từ Website';
+
   var ss;
-  if (ID_SHEET_DANG_KY) {
+  if (idFile) {
     try {
-      ss = SpreadsheetApp.openById(ID_SHEET_DANG_KY);
+      ss = SpreadsheetApp.openById(idFile);
     } catch (e) {
-      throw new Error('Không mở được file lưu đăng ký (ID_SHEET_DANG_KY = "' + ID_SHEET_DANG_KY
+      throw new Error('Không mở được file "' + tenMoi + '" (' + khoaLuu + ' = "' + idFile
         + '"). Tài khoản đang chạy script (' + Session.getEffectiveUser().getEmail()
         + ') cần được chia sẻ quyền Người chỉnh sửa cho file này. Chi tiết: ' + e);
     }
   } else {
-    var luu = PropertiesService.getScriptProperties().getProperty('ID_SHEET_DANG_KY');
+    var luu = PropertiesService.getScriptProperties().getProperty(khoaLuu);
     if (luu) { ss = SpreadsheetApp.openById(luu); }
     else {
-      ss = SpreadsheetApp.create('FUNHOME — Đăng ký từ Website');
-      PropertiesService.getScriptProperties().setProperty('ID_SHEET_DANG_KY', ss.getId());
-      Logger.log('Đã tạo file lưu đăng ký: ' + ss.getUrl());
+      ss = SpreadsheetApp.create(tenMoi);
+      PropertiesService.getScriptProperties().setProperty(khoaLuu, ss.getId());
+      Logger.log('Đã tạo file: ' + ss.getUrl());
     }
   }
 
@@ -906,18 +1049,19 @@ function caiDatLanDau() {
  * Nó sẽ tạo file (nếu chưa có) và in ra ĐƯỜNG LINK để anh mở luôn.
  */
 function moFileDangKy() {
-  var sh1 = laySheetDangKy(TEN_SHEET_XEM_PHONG, COT_XEM_PHONG);
-  var sh2 = laySheetDangKy(TEN_SHEET_HOP_DONG, COT_HOP_DONG);
-  var ss  = sh1.getParent();
-  Logger.log('📄 File lưu đăng ký : ' + ss.getName());
-  Logger.log('🔗 Link             : ' + ss.getUrl());
   Logger.log('👤 Tài khoản đang chạy script: ' + Session.getEffectiveUser().getEmail());
-  Logger.log('   Tab "' + sh1.getName() + '": ' + Math.max(sh1.getLastRow() - 1, 0) + ' đăng ký');
-  Logger.log('   Tab "' + sh2.getName() + '": ' + Math.max(sh2.getLastRow() - 1, 0) + ' hồ sơ hợp đồng');
+  var sh1 = laySheetDangKy(TEN_SHEET_XEM_PHONG, COT_XEM_PHONG);
+  Logger.log('📄 ĐĂNG KÝ XEM PHÒNG : ' + sh1.getParent().getName()
+    + '  (' + Math.max(sh1.getLastRow() - 1, 0) + ' đăng ký)');
+  Logger.log('🔗 ' + sh1.getParent().getUrl());
+  var sh2 = laySheetDangKy(TEN_SHEET_HOP_DONG, COT_HOP_DONG);
+  Logger.log('📄 KÝ HỢP ĐỒNG      : ' + sh2.getParent().getName()
+    + '  (' + Math.max(sh2.getLastRow() - 1, 0) + ' hồ sơ)');
+  Logger.log('🔗 ' + sh2.getParent().getUrl());
   Logger.log('');
-  Logger.log('Nếu số đăng ký = 0 mà khách đã gửi form: xem mục "Thực thi (Executions)" ở thanh bên trái.');
-  Logger.log('Không thấy dòng doPost nào = website chưa gọi tới được -> phải Triển khai lại phiên bản mới.');
-  return ss.getUrl();
+  Logger.log('Nếu số đăng ký = 0 mà khách đã gửi form: mở mục "Thực thi (Executions)" bên trái.');
+  Logger.log('Không có dòng doGet/doPost nào = website chưa gọi tới được -> Triển khai lại PHIÊN BẢN MỚI.');
+  return sh1.getParent().getUrl();
 }
 
 /**
@@ -932,20 +1076,37 @@ function thuGuiDangKy() {
     toa = String(sh0.getRange(2, 1).getDisplayValue() || '').trim();
   } catch (e) {}
 
-  var kq = doPost({ parameter: {
+  var email = '';
+  try { email = Session.getEffectiveUser().getEmail(); } catch (e) {}
+
+  var kq = xuLyDangKy({
     loai: 'Đăng ký xem phòng',
     ten: 'KHÁCH THỬ (xoá dòng này được)',
     sdt: '0912345678',
+    email: email,                       // gửi mail xác nhận về chính hòm thư của anh
     toa: toa, phong: '201A',
     ngay: 'Thứ 2, 17/08', gio: 'Tối (17h – 20h)',
     ghichu: 'Dòng thử do hàm thuGuiDangKy tạo',
-    ma: 'FHTHU' + String(new Date().getTime()).slice(-3),
-    thoigian: Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd/MM/yyyy HH:mm:ss'),
     nguon: 'Chạy thử từ Apps Script', uudai: 'Gói vệ sinh 200k'
-  }});
-  Logger.log('Kết quả doPost: ' + kq.getContent());
-  var ss = laySheetDangKy(TEN_SHEET_XEM_PHONG, COT_XEM_PHONG).getParent();
-  Logger.log('🔗 Mở file kiểm tra: ' + ss.getUrl());
+  });
+  Logger.log('Kết quả: ' + JSON.stringify(kq));
+  Logger.log('🔗 File xem phòng : ' + laySheetDangKy(TEN_SHEET_XEM_PHONG, COT_XEM_PHONG).getParent().getUrl());
+}
+
+/** Giả lập một hồ sơ ký hợp đồng — kiểm tra file Sheet thứ hai. */
+function thuGuiHopDong() {
+  var email = '';
+  try { email = Session.getEffectiveUser().getEmail(); } catch (e) {}
+  var kq = xuLyDangKy({
+    loai: 'Liên hệ ký hợp đồng',
+    ten: 'KHÁCH THỬ HỢP ĐỒNG (xoá được)', sdt: '0912345678', email: email,
+    cccd: '001200123456', toa: '307 Phạm Văn Đồng', phong: '201A',
+    ngay: 'Thứ 2, 17/08', thoihan: '12 tháng', songuoi: '2 người', pet: 'Không',
+    ghichu: 'Dòng thử do hàm thuGuiHopDong tạo',
+    nguon: 'Chạy thử từ Apps Script', uudai: 'Gói vệ sinh 200k'
+  });
+  Logger.log('Kết quả: ' + JSON.stringify(kq));
+  Logger.log('🔗 File hợp đồng : ' + laySheetDangKy(TEN_SHEET_HOP_DONG, COT_HOP_DONG).getParent().getUrl());
 }
 
 /** Thử gửi 1 email thông báo mẫu để xem mẫu mail và kiểm tra tra cứu người dẫn. */

@@ -8,7 +8,8 @@ Toàn bộ hệ thống đã chuyển sang file data mới, file cũ không còn
 | **ID** | `19A2IGEe7qfgxme1OtqQ8tgNp7VK-9Bpbr3BSkaDBWsw` |
 | **Chủ sở hữu** | tài khoản của anh (`taotuananh.work@gmail.com`) |
 | **Dữ liệu** | 879 phòng · 40 toà · 6 quận · 624 phòng trống · 788 phòng có ảnh |
-| **File nhận đăng ký** | `FUNHOME — Đăng ký từ Website` — [mở file](https://docs.google.com/spreadsheets/d/1DZ_CMfTBOt5M2X05AiXTfUdRQiiO6WmvwnhIxuB7Rbg/edit) |
+| **File đăng ký xem phòng** | [FUNHOME — Đăng ký từ Website](https://docs.google.com/spreadsheets/d/1DZ_CMfTBOt5M2X05AiXTfUdRQiiO6WmvwnhIxuB7Rbg/edit) |
+| **File hồ sơ hợp đồng** | [FUNHOME — Hồ sơ ký hợp đồng từ Website](https://docs.google.com/spreadsheets/d/1TAN5ARHrYBv84bF7NvjaVDhdNVh6zg7GTtXrGfWkC_I/edit) |
 
 > ⚠ Triển khai Apps Script bằng đúng tài khoản **taotuananh.work@gmail.com** — là chủ sở hữu cả
 > file data lẫn file đăng ký. Deploy bằng Gmail khác thì phải chia sẻ quyền Người chỉnh sửa trước.

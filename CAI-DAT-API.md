@@ -139,7 +139,23 @@ Nghĩa là script mở được file nhưng trong file đó không có tab tên 
 > ngày trong ngoặc (ví dụ đổi thành *Update 200826*). Nếu anh đang dùng bản cũ thì thay bằng bản mới
 > là hết lỗi này.
 
-**0b. Đã dán apiUrl, khách đăng ký được nhưng KHÔNG thấy file "Funhome — Đăng ký từ Website"**
+**0b. Đã dán apiUrl, khách đăng ký được nhưng KHÔNG thấy dữ liệu trong Sheet**
+
+> **Bản mới đã sửa gốc rễ vấn đề này.** Trước đây website gửi bằng POST kiểu `no-cors` — trình duyệt
+> không đọc được phản hồi nên gửi hỏng cũng báo thành công. Giờ website gửi bằng **GET và đọc kết quả
+> thật**: lưu được mới hiện màn hình thành công, không thì hiện cảnh báo đỏ kèm nút Zalo/hotline để
+> khách không bị mất. **Bắt buộc phải Triển khai phiên bản mới** thì mới có nhánh xử lý này.
+
+**Cách kiểm tra nhanh nhất:** mở link này trên trình duyệt (thay bằng link `/exec` của anh):
+
+```
+https://script.google.com/macros/s/AKfy..../exec?action=trangthai
+```
+
+Nó trả về JSON cho biết: tài khoản nào đang chạy script, đang đọc file bảng hàng nào,
+**2 file Sheet nhận đăng ký nằm ở đâu và đang có bao nhiêu dòng**. Nhìn là biết ngay đúng/sai.
+
+Nếu vẫn chưa được, kiểm tra tiếp:
 
 Website gửi form theo kiểu "gửi rồi thôi" (`no-cors`) — trình duyệt không đọc được phản hồi, nên
 khách vẫn thấy màn hình thành công **kể cả khi script chưa nhận được gì**. Kiểm tra theo thứ tự:

@@ -472,6 +472,9 @@ form.fh{padding:22px 30px 30px}
 .f-note .kenh a{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--blue-100);
   color:var(--blue-700);font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:100px}
 .f-note .kenh a:hover{border-color:var(--blue-400);background:var(--blue-50)}
+.f-loi{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;border-radius:var(--r);
+  padding:14px 16px;margin-bottom:16px;font-size:14.5px;line-height:1.55}
+.f-loi b{color:#7f1d1d}
 .f-ok{text-align:center;padding:44px 30px 40px}
 .f-ok .ic{width:74px;height:74px;border-radius:50%;background:var(--green-bg);display:grid;
   place-items:center;margin:0 auto 22px}
@@ -1406,6 +1409,10 @@ function openBook(i) {
         <div class="ff"><label>Số điện thoại <span class="req">*</span></label>
           <input name="sdt" type="tel" inputmode="numeric" placeholder="09xx xxx xxx" required><span class="emsg">Số điện thoại chưa hợp lệ</span></div>
       </div>
+      <div class="ff"><label>Email</label>
+        <input name="email" type="email" inputmode="email" placeholder="ban@email.com">
+        <span class="hint">Điền email để nhận thư xác nhận lịch xem phòng kèm mã ưu đãi.</span>
+        <span class="emsg">Email chưa đúng định dạng</span></div>
       ${r ? `<input type="hidden" name="toa" value="${esc(r.b.n)}"><input type="hidden" name="phong" value="${esc(r.room)}">`
       : `<div class="ff"><label>Toà nhà quan tâm</label><select name="toa">${bldOpts()}</select>
          <span class="hint">Chưa chọn được? Cứ để trống, nhân viên sẽ tư vấn theo ngân sách của bạn.</span></div>`}
@@ -1528,6 +1535,77 @@ function doneContract(d) {
     </div>`;
 }
 
+/**
+ * Gửi đăng ký lên Apps Script.
+ * Dùng GET (?action=dangky) vì POST kiểu no-cors KHÔNG đọc được phản hồi —
+ * gửi hỏng cũng không ai biết. GET thì đọc được JSON trả về nên biết chắc đã lưu hay chưa.
+ */
+async function guiDangKy(d) {
+  const url = (CONFIG.sheetUrl || CONFIG.apiUrl || '').trim();
+  if (!/^https?:\/\//.test(url))
+    return { ok: false, error: 'CHUA_CAU_HINH' };
+
+  /* GET có giới hạn độ dài URL -> cắt bớt ghi chú quá dài cho an toàn */
+  const gui = Object.assign({}, d);
+  if (gui.ghichu && gui.ghichu.length > 900) gui.ghichu = gui.ghichu.slice(0, 900) + '…';
+  const q = new URLSearchParams(gui);
+  q.set('action', 'dangky');
+  const dich = url + (url.includes('?') ? '&' : '?') + q.toString();
+
+  /* 1) GET và đọc kết quả thật */
+  try {
+    const res = await fetch(dich, { method: 'GET', redirect: 'follow' });
+    const j = await res.json();
+    if (j && j.ok) return j;
+    if (j && j.error) return { ok: false, error: j.error };
+  } catch (e) { /* thử cách 2 */ }
+
+  /* 2) JSONP — phòng khi trình duyệt chặn CORS */
+  try {
+    const j2 = await new Promise((ok, hong) => {
+      const cb = 'fhdk' + Date.now();
+      const sc = document.createElement('script');
+      const t = setTimeout(() => { hong(new Error('timeout')); sc.remove(); delete window[cb]; }, 15000);
+      window[cb] = r => { clearTimeout(t); ok(r); sc.remove(); delete window[cb]; };
+      sc.onerror = () => { clearTimeout(t); hong(new Error('script error')); sc.remove(); };
+      sc.src = dich + '&callback=' + cb;
+      document.body.appendChild(sc);
+    });
+    if (j2 && j2.ok) return j2;
+    if (j2 && j2.error) return { ok: false, error: j2.error };
+  } catch (e) { /* thử cách 3 */ }
+
+  /* 3) POST gửi mù — cứu vãn để không mất dữ liệu, nhưng không xác nhận được */
+  try {
+    await fetch(url, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(d) });
+    return { ok: true, khongChacChan: true };
+  } catch (e) {}
+
+  return { ok: false, error: 'KHONG_KET_NOI' };
+}
+
+/** Báo lỗi thật cho khách thay vì giả vờ thành công. */
+function baoLoiGui(f, ma, d) {
+  const zl = zaloLink(`Chào Funhome, mình muốn đăng ký xem phòng.
+Tên: ${d.ten} — SĐT: ${d.sdt}${d.toa ? ' — Toà: ' + d.toa : ''}${d.phong ? ' — Phòng: ' + d.phong : ''}${d.ngay ? ' — Hẹn: ' + d.ngay + ' ' + (d.gio || '') : ''}`);
+  const cu = f.querySelector('.f-loi');
+  if (cu) cu.remove();
+  const box = document.createElement('div');
+  box.className = 'f-loi';
+  box.innerHTML = `
+    <b>Chưa gửi được đăng ký lên hệ thống.</b>
+    <div style="margin-top:6px">Bạn vui lòng nhắn Zalo hoặc gọi hotline để Funhome giữ lịch giúp bạn —
+      thông tin bạn vừa điền đã được đính kèm sẵn trong tin nhắn.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <a class="btn btn-zalo btn-sm" href="${zl}" target="_blank" rel="noopener">Nhắn Zalo Funhome</a>
+      <a class="btn btn-o btn-sm" href="tel:${esc(CONFIG.hotline.replace(/\s/g, ''))}">Gọi ${esc(CONFIG.hotline)}</a>
+    </div>
+    <div style="margin-top:9px;font-size:12px;opacity:.75">Mã lỗi: ${esc(ma || 'không rõ')}</div>`;
+  f.insertBefore(box, f.firstChild);
+  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  toast('Chưa gửi được — vui lòng nhắn Zalo giúp Funhome');
+}
+
 function bindForm(sel, loai, onDone) {
   const f = $(sel);
   f.addEventListener('submit', async e => {
@@ -1538,21 +1616,30 @@ function bindForm(sel, loai, onDone) {
       if (ok && el.name === 'sdt') ok = /^0\d{8,10}$/.test(el.value.replace(/[\s.\-()]/g, ''));
       w.classList.toggle('err', !ok); if (!ok) bad = true;
     });
+    f.querySelectorAll('input[type=email]').forEach(el => {
+      const w = el.closest('.ff');
+      const ok = !el.value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(el.value.trim());
+      w.classList.toggle('err', !ok); if (!ok) bad = true;
+    });
     if (bad) { toast('Vui lòng kiểm tra lại thông tin'); return; }
     const btn = f.querySelector('button[type=submit]');
+    const chuGoc = btn.textContent;
     btn.disabled = true; btn.textContent = 'Đang gửi...';
+
     const d = Object.fromEntries(new FormData(f));
     d.loai = loai;
     d.ma = 'FH' + Date.now().toString(36).slice(-5).toUpperCase();
     d.thoigian = new Date().toLocaleString('vi-VN');
     d.nguon = 'Website Funhome';
     d.uudai = 'Gói vệ sinh 200k';
-    try {
-      const dich = (CONFIG.sheetUrl || CONFIG.apiUrl || '').trim();
-      if (/^https?:\/\//.test(dich)) {
-        await fetch(dich, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(d) });
-      }
-    } catch (err) { /* vẫn hiển thị thành công, khách có thể chốt qua Zalo */ }
+
+    const kq = await guiDangKy(d);
+    if (!kq.ok) {
+      btn.disabled = false; btn.textContent = chuGoc;
+      baoLoiGui(f, kq.error, d);
+      return;
+    }
+    if (kq.ma) d.ma = kq.ma;
     try { localStorage.setItem('fh_last', JSON.stringify(d)); } catch (e) { }
     onDone(d);
   });

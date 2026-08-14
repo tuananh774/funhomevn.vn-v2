@@ -282,8 +282,12 @@ database, không cần server.
 
 ## D. Đăng ký của khách lưu ở đâu?
 
-📄 **File cố định:** [FUNHOME — Đăng ký từ Website](https://docs.google.com/spreadsheets/d/1DZ_CMfTBOt5M2X05AiXTfUdRQiiO6WmvwnhIxuB7Rbg/edit)
-— nằm trong Drive của `taotuananh.work@gmail.com`, script ghi thẳng vào đây.
+**Hai file riêng biệt**, đều nằm trong Drive `taotuananh.work@gmail.com`:
+
+| Loại | File |
+|---|---|
+| Đăng ký xem phòng | [FUNHOME — Đăng ký từ Website](https://docs.google.com/spreadsheets/d/1DZ_CMfTBOt5M2X05AiXTfUdRQiiO6WmvwnhIxuB7Rbg/edit) |
+| Hồ sơ ký hợp đồng | [FUNHOME — Hồ sơ ký hợp đồng từ Website](https://docs.google.com/spreadsheets/d/1TAN5ARHrYBv84bF7NvjaVDhdNVh6zg7GTtXrGfWkC_I/edit) |
 
 Lần đầu có khách đăng ký, script tự tạo một Google Sheet tên **“Funhome — Đăng ký từ Website”** trong Drive của
 tài khoản đã deploy, gồm 2 tab:
